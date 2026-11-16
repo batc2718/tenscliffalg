@@ -1,0 +1,100 @@
+#
+from os import system
+system('cls')
+
+#
+import sympy as sp
+
+import pysketcher as sk
+import pandas as pd
+
+from docx import Document
+from docx2pdf import convert
+import math2docx
+
+#region
+class HomoCrossSec:
+    def __init__(self,eles:list,name:str='Cross Section'):
+        if type(eles[0]) is str:
+            self.numele=1
+        else:
+            self.numele=len(eles)
+        
+        A=0
+        SumAr1=0
+        SumAr2=0
+        self.centroidtable=[0]*self.numele
+        for n in range(self.numele): # [r1,r2,A,Ar1,Ar2]
+            self.centroidtable[n]=[eles[n][2][0],eles[n][2][1],
+                                   eles[n][1],
+                                   eles[n][1]*eles[n][2][0],eles[n][1]*eles[n][2][1]]
+            A+=eles[n][1]
+            SumAr1+=eles[n][1]*eles[n][2][0]
+            SumAr2+=eles[n][1]*eles[n][2][0]
+        loc=[SumAr1/A,SumAr2/A]
+
+        I11=0
+        I22=0
+        I12=0
+        self.inerttable=[0]*self.numele
+        for n in range(self.numele): # [r1/C,r2/C, A(r1/C)^2,A(r2/C)^2,A(r1/C)(r2/C), I11,I22,I12]
+            self.inerttable[n]=[eles[n][2][0]-loc[0],eles[n][2][1]-loc[1],
+                                eles[n][1]*(eles[n][2][0]-loc[0])**2,eles[n][1]*(eles[n][2][1]-loc[1])**2,eles[n][1]*(eles[n][2][0]-loc[0])*(eles[n][2][1]-loc[1]),
+                                eles[n][3][0],eles[n][3][1],eles[n][3][2]]
+            I11+=eles[n][3][0]+eles[n][1]*(eles[n][2][1]-loc[0])**2
+            I22+=eles[n][3][1]+eles[n][1]*(eles[n][2][0]-loc[1])**2
+            I12+=eles[n][3][2]+eles[n][1]*(eles[n][2][0]-loc[0])*(eles[n][2][1]-loc[1])
+        
+        self.props=[name,A,loc,[I11,I22,I12]]
+    def pdcentroid(self):
+        df=pd.DataFrame(self.centroidtable,columns=['r1','r2','A','Ar1','Ar2'],index=range(1,self.numele+1))
+        df.index.name='ele'
+
+        dg=pd.DataFrame([['A',self.props[1]],['r1O/C',self.props[2][0]],['r2O/C',self.props[2][1]]],columns=['Section Props',None])
+        return [df,dg]
+
+def rec(l1:float,l2:float,loc:list,theta:float=0,colour:str='k'):
+    A=l1*l2
+    I11=l1*l2**3/12
+    I22=l2*l1**3/12
+    return ['rec',A,loc,[I11,I22,0],[l1,l2]]
+
+def corner():
+    pass
+
+def fillet():
+    pass
+
+def sqrcorner():
+    pass
+
+#endregion
+
+ele1=rec(5,2,[0,1])
+ele2=rec(2,6,[4,0])
+
+CS1=HomoCrossSec([ele1,ele2],'name')
+
+table=CS1.pdcentroid()
+
+with pd.ExcelWriter('test.xlsx',engine='openpyxl') as xl:
+    table[0].to_excel(xl,startrow=1,startcol=1)
+    table[1].to_excel(xl,startrow=1,startcol=8,index=False)
+
+
+doc=Document()
+tbl=doc.add_table(1,5)
+
+heading_cells=tbl.rows[0].cells
+heading_cells[0].text='r1'
+heading_cells[1].text='r2'
+heading_cells[2].text='A'
+heading_cells[3].text='Ar1'
+heading_cells[4].text='Ar2'
+
+for item in CS1.pdcentroid():
+    cells=tbl.add_row().cells
+    for n in range(len(item)):
+        cells[n].text=str(item[n])
+
+doc.save('test2.docx')
