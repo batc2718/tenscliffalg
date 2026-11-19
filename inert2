@@ -1,0 +1,127 @@
+#
+from os import system
+system('cls')
+
+#
+from math import cos , sin , atan2 
+
+#import pysketcher as sk
+#import pandas as pd
+#
+#from docx import Document
+#from docx2pdf import convert
+#import math2docx
+
+#
+
+class thinCS:
+    def __init__(self):
+        self.points={}
+        self.lines={}
+        self.topology=[]
+        self.props={}
+        self.centbl=[] #collection of data for the centroid table
+        self.inerttbl=[] #collection of data for the inertia table
+
+    def intpoint(self,name:str,loc:list):
+        self.points.update({name:{'loc':loc}})
+        return name
+    def loc(self,pnt:str):
+        return self.points[pnt]['loc']
+    def pnt2locc(self,locc):
+        for pnt in self.points:
+            point=self.points[pnt]
+            loc=point['loc']
+            point.update({'locc':[loc[0]-locc[0],loc[1]-locc[1]]})
+    
+    def p2pline(self,name:str,t,point1,point2):
+        loc=[(self.loc(point1)[0]+self.loc(point2)[0])/2,(self.loc(point1)[1]+self.loc(point2)[1])/2]
+        self.lines.update({name:{'loc':loc,'t':t,'start':point1,'end':point2}})
+        self.topology.extend([point1,point2])
+        return name
+    
+    def pntdirline(self,name:str,t,point:str,dir:list,l1,l2=0):
+        dir=[dir[0]/(dir[0]**2+dir[1]**2)**(1/2),dir[1]/(dir[0]**2+dir[1]**2)**(1/2)] #normalising
+        point1=[l1*dir[0]+self.loc(point)[0],l1*dir[1]+self.loc(point)[0]]
+        if l2==0:
+            loc=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
+            self.lines.update({name:{'loc':loc,'t':t,'start':point1,'end':point}})
+            self.topology.extend([point1,point])
+            return name
+        else:
+            loc1=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
+            self.lines.update({name+'-1':{'loc':loc1,'t':t,'start':point1,'end':point}})
+            self.topology.extend([point1,point])
+            point2=[l2*dir[0]+self.loc(point)[0],l2*dir[1]+self.loc(point)[0]]
+            loc2=[(point2[0]+self.loc(point)[0])/2,(point2[1]+self.loc(point)[1])/2]
+            self.lines.update({name+'-2':{'loc':loc2,'t':t,'start':point1,'end':point}})
+            self.topology.extend([point,point2])
+            return name+'-1',name+'-2'
+
+    def initprops(self):
+        Atot=0
+        Axtot=0
+        Aytot=0
+        for l in self.lines:
+            line=self.lines[l]
+            point1=line['start']
+            point2=line['end']
+            if type(point1)==str:
+                point1=self.loc(point1)
+            if type(point2)==str:      
+                point2=self.loc(point2)
+            relvec=[point2[0]-point1[0],point2[1]-point1[1]]
+            length=((relvec[0])**2+(relvec[1])**2)**(1/2)
+            t=line['t']
+            A=length*t
+            Ax=A*line['loc'][0]
+            Ay=A*line['loc'][1]
+            theta=atan2(relvec[1],relvec[0])
+            I11p=length*t**3/12
+            I22p=t*length**3/12
+            I11=(I11p+I22p)/2+(I11p-I22p)/2*cos(2*theta)
+            I22=(I11p+I22p)/2-(I11p-I22p)/2*cos(2*theta)
+            I12=(I11p-I22p)/2*sin(2*theta)
+            line.update({'A':A,'length':length,'I':[I11,I22,I12]})
+            temptbl=[0]*6
+            temptbl[0]=l
+            temptbl[1]=line['loc'][0]
+            temptbl[2]=line['loc'][1]
+            temptbl[3]=A
+            temptbl[4]=Ax
+            temptbl[5]=Ay
+            self.centbl.append(temptbl)
+            Atot+=A
+            Axtot+=Ax
+            Aytot+=Ay
+        locc=[Axtot/Atot,Aytot/Atot]
+        self.pnt2locc(locc)
+
+        Ax2tot=0
+        Ay2tot=0
+        Axytot=0
+        for l in self.lines:
+            line=self.lines[l]
+            line=self.lines[l]
+            point1=line['start']
+            point2=line['end']
+            if type(point1)==str:
+                point1=self.loc(point1)
+            if type(point2)==str:      
+                point2=self.loc(point2)
+            point1=[point1[0]-locc[0],point1[1]-locc[1]]
+            point2=[point2[0]-locc[0],point2[1]-locc[1]]
+
+            temptbl=[0]*7
+            temptbl[0]=l
+
+
+
+
+cs=thinCS()
+a=cs.intpoint('a',[1,0])
+b=cs.intpoint('b',[0,1])
+l1=cs.p2pline('l1',.25,a,b)
+l2=cs.pntdirline('l2',.25,a,[0,1],2,1)
+cs.initprops()
+print(cs.lines[l2[0]])
