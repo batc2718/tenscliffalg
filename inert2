@@ -3,17 +3,23 @@ from os import system
 system('cls')
 
 #
-from math import cos , sin , atan2 
+from math import cos , sin , atan2
+from sympy import symbols
 
-#import pysketcher as sk
+import pysketcher as ps
+from pysketcher import Composition , Rectangle , Circle
+from pysketcher.backend.matplotlib import MatplotlibBackend
 #import pandas as pd
 #
 #from docx import Document
 #from docx2pdf import convert
 #import math2docx
 
-#
+#spacial coordinates
+x0,x1,x2=symbols('x^0 x^1 x^2')
+s=symbols('s')
 
+#
 class thinCS:
     def __init__(self):
         self.points={}
@@ -22,17 +28,24 @@ class thinCS:
         self.props={}
         self.centbl=[] #collection of data for the centroid table
         self.inerttbl=[] #collection of data for the inertia table
+        self.SVtbl=[] #collection of data for St. Venant constant
 
     def intpoint(self,name:str,loc:list):
         self.points.update({name:{'loc':loc}})
         return name
     def loc(self,pnt:str):
         return self.points[pnt]['loc']
+    def locc(self,pnt:str):
+        return self.points[pnt]['locc']
     def pnt2locc(self,locc):
         for pnt in self.points:
             point=self.points[pnt]
             loc=point['loc']
             point.update({'locc':[loc[0]-locc[0],loc[1]-locc[1]]})
+        for l in self.lines:
+            line=self.lines[l]
+            loc=line['loc']
+            line.update({'locc':[loc[0]-locc[0],loc[1]-locc[1]]})
     
     def p2pline(self,name:str,t,point1,point2):
         loc=[(self.loc(point1)[0]+self.loc(point2)[0])/2,(self.loc(point1)[1]+self.loc(point2)[1])/2]
@@ -45,76 +58,132 @@ class thinCS:
         point1=[l1*dir[0]+self.loc(point)[0],l1*dir[1]+self.loc(point)[0]]
         if l2==0:
             loc=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
-            self.lines.update({name:{'loc':loc,'t':t,'start':point1,'end':point}})
-            self.topology.extend([point1,point])
+            self.points.update({name+"-st":{'loc':point1}})
+            self.lines.update({name:{'loc':loc,'t':t,'start':name+"-st",'end':point}})
+            self.topology.extend([name+"-st",point])
             return name
         else:
             loc1=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
-            self.lines.update({name+'-1':{'loc':loc1,'t':t,'start':point1,'end':point}})
-            self.topology.extend([point1,point])
+            self.points.update({name+"-1-st":{'loc':loc1}})
+            self.lines.update({name+'-1':{'loc':loc1,'t':t,'start':name+"-1-st",'end':point}})
+            self.topology.extend([name+"-1-st",point])
+
             point2=[l2*dir[0]+self.loc(point)[0],l2*dir[1]+self.loc(point)[0]]
             loc2=[(point2[0]+self.loc(point)[0])/2,(point2[1]+self.loc(point)[1])/2]
-            self.lines.update({name+'-2':{'loc':loc2,'t':t,'start':point1,'end':point}})
-            self.topology.extend([point,point2])
+            self.points.update({name+"-2-st":{'loc':loc2}})
+            self.lines.update({name+'-2':{'loc':loc2,'t':t,'start':name+"-2-st",'end':point}})
+            self.topology.extend([point,name+"-2-st"])
             return name+'-1',name+'-2'
 
     def initprops(self):
         Atot=0
-        Axtot=0
-        Aytot=0
-        for l in self.lines:
+        Ax1tot=0
+        Ax2tot=0
+        for l in self.lines: #centroid calc
             line=self.lines[l]
-            point1=line['start']
-            point2=line['end']
-            if type(point1)==str:
-                point1=self.loc(point1)
-            if type(point2)==str:      
-                point2=self.loc(point2)
+            point1=self.loc(line['start'])
+            point2=self.loc(line['end'])
             relvec=[point2[0]-point1[0],point2[1]-point1[1]]
             length=((relvec[0])**2+(relvec[1])**2)**(1/2)
             t=line['t']
             A=length*t
-            Ax=A*line['loc'][0]
-            Ay=A*line['loc'][1]
+            Ax1=A*line['loc'][0]
+            Ax2=A*line['loc'][1]
             theta=atan2(relvec[1],relvec[0])
             I11p=length*t**3/12
             I22p=t*length**3/12
             I11=(I11p+I22p)/2+(I11p-I22p)/2*cos(2*theta)
             I22=(I11p+I22p)/2-(I11p-I22p)/2*cos(2*theta)
             I12=(I11p-I22p)/2*sin(2*theta)
-            line.update({'A':A,'length':length,'I':[I11,I22,I12]})
+            line.update({'A':A,'length':length,'I':[I11,I22,I12],'angle':theta})
             temptbl=[0]*6
             temptbl[0]=l
             temptbl[1]=line['loc'][0]
             temptbl[2]=line['loc'][1]
             temptbl[3]=A
-            temptbl[4]=Ax
-            temptbl[5]=Ay
+            temptbl[4]=Ax1
+            temptbl[5]=Ax2
             self.centbl.append(temptbl)
             Atot+=A
-            Axtot+=Ax
-            Aytot+=Ay
-        locc=[Axtot/Atot,Aytot/Atot]
+            Ax1tot+=Ax1
+            Ax2tot+=Ax2
+        locc=[Ax1tot/Atot,Ax2tot/Atot]
         self.pnt2locc(locc)
+        self.props.update({'A':A,'locc':locc,})
 
-        Ax2tot=0
-        Ay2tot=0
-        Axytot=0
-        for l in self.lines:
+        I11tot=0
+        I22tot=0
+        I12tot=0
+        for l in self.lines: #inertia calc
             line=self.lines[l]
-            line=self.lines[l]
-            point1=line['start']
-            point2=line['end']
-            if type(point1)==str:
-                point1=self.loc(point1)
-            if type(point2)==str:      
-                point2=self.loc(point2)
-            point1=[point1[0]-locc[0],point1[1]-locc[1]]
-            point2=[point2[0]-locc[0],point2[1]-locc[1]]
-
+            locc=line['locc']
+            A=line['A']
+            Ax12=A*locc[0]**2
+            Ax22=A*locc[1]**2
+            Ax1x2=A*locc[0]*locc[1]
+            I11=line['I'][0]
+            I22=line['I'][1]
+            I12=line['I'][2]
             temptbl=[0]*7
             temptbl[0]=l
+            temptbl[1]=I11
+            temptbl[2]=I22
+            temptbl[3]=I12
+            temptbl[4]=Ax12
+            temptbl[5]=Ax22
+            temptbl[6]=Ax1x2
+            self.inerttbl.append(temptbl)
+            temptbl=[0]*7
+            temptbl[0]=l
+            I11tot+=Ax12+I11
+            I22tot+=Ax22+I22
+            I12tot+=Ax1x2+I12
+            self.props.update({'I':[I11tot,I22tot,I12tot]})
+        self.props.update({'I':[I11,I22,I12]})
 
+        lt=0
+        for l in self.lines: #St. Venant torsion
+            line=self.lines[l]
+            temptbl=[0]*4
+            temptbl[0]=l
+            temptbl[1]=line['length']
+            temptbl[2]=line['t']
+            temptbl[3]=line['length']*line['t']
+            lt+=line['length']*line['t']
+        k=3/(4*lt)
+        self.props.update({'k':k})
+
+        for l in self.lines: #shear center
+            pass
+
+    def drawrough(self):
+        x1max=0
+        x1min=0
+
+        x2max=0
+        x2min=0
+        for pnt in self.points:
+            point=self.points[pnt]
+            locc=self.locc(pnt)
+            point.update({'ps':ps.Point(locc[0],locc[1])})
+            if locc[0]>x1max:
+                x1max=locc[0]
+            elif locc[0]<x1min:
+                x1min=locc[0]
+            if locc[1]>x2max:
+                x2max=locc[1]
+            elif locc[1]<x2min:
+                x2min=locc[1]
+        pad=1.25
+        fig=ps.Figure(x1min*pad,x1max*pad,x2min*pad,x2max*pad,MatplotlibBackend)
+
+        for l in self.lines:
+            line=self.lines[l]
+            pnt1=self.points[line['start']]
+            pnt2=self.points[line['end']]
+            line.update({'ps':ps.Line(pnt1['ps'],pnt2['ps'])})
+            fig.add(line['ps'])
+        return fig
 
 
 
@@ -124,4 +193,6 @@ b=cs.intpoint('b',[0,1])
 l1=cs.p2pline('l1',.25,a,b)
 l2=cs.pntdirline('l2',.25,a,[0,1],2,1)
 cs.initprops()
-print(cs.lines[l2[0]])
+fig=cs.drawrough()
+fig.save('pysktest.png')
+print(cs.lines[l1])
