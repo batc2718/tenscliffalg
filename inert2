@@ -29,6 +29,8 @@ class thinCS:
         self.centbl=[] #collection of data for the centroid table
         self.inerttbl=[] #collection of data for the inertia table
         self.SVtbl=[] #collection of data for St. Venant constant
+        self.boundcont={}
+        self.loadcase={}
 
     def intpoint(self,name:str,loc:list):
         self.points.update({name:{'loc':loc}})
@@ -85,6 +87,7 @@ class thinCS:
             point2=self.loc(line['end'])
             relvec=[point2[0]-point1[0],point2[1]-point1[1]]
             length=((relvec[0])**2+(relvec[1])**2)**(1/2)
+            direc=[relvec[0]/length,relvec[1]/length]
             t=line['t']
             A=length*t
             Ax1=A*line['loc'][0]
@@ -95,7 +98,7 @@ class thinCS:
             I11=(I11p+I22p)/2+(I11p-I22p)/2*cos(2*theta)
             I22=(I11p+I22p)/2-(I11p-I22p)/2*cos(2*theta)
             I12=(I11p-I22p)/2*sin(2*theta)
-            line.update({'A':A,'length':length,'I':[I11,I22,I12],'angle':theta})
+            line.update({'A':A,'length':length,'I':[I11,I22,I12],'angle':theta,'direc':direc})
             temptbl=[0]*6
             temptbl[0]=l
             temptbl[1]=line['loc'][0]
@@ -109,7 +112,7 @@ class thinCS:
             Ax2tot+=Ax2
         locc=[Ax1tot/Atot,Ax2tot/Atot]
         self.pnt2locc(locc)
-        self.props.update({'A':A,'locc':locc,})
+        self.props.update({'A':A,'locc':locc})
 
         I11tot=0
         I22tot=0
@@ -154,7 +157,17 @@ class thinCS:
         self.props.update({'k':k})
 
         for l in self.lines: #shear center
-            pass
+            line=self.lines[l]
+            t=line['t']
+            ln=line['length']
+            rx1c=self.locc(line['start'])[0]
+            rx2c=self.locc(line['end'])[1]
+            rx1r=line['direc'][0]
+            rx2r=line['direc'][1]
+            I=self.props['I']
+            x1sc=-t*( (rx2c)**2*rx1r*ln-(ln**2/2)*(2*rx2c*rx2r*rx1c+rx2c**2*rx1r)+(ln**3/3)*(rx2r**2*rx1c+2*rx2c*rx2r*rx1r)-(ln**4/4)*rx2r**2*rx1r )/I[0]+rx1c
+            x2sc=t*( (rx1c)**2*rx2r*ln-(ln**2/2)*(2*rx1c*rx1r*rx2c+rx1c**2*rx2r)+(ln**3/3)*(rx1r**2*rx2c+2*rx1c*rx1r*rx2r)-(ln**4/4)*rx1r**2*rx2r )/I[1]+rx2c
+            self.props.update({'rcs':[x1sc,x2sc]})
 
     def drawrough(self):
         x1max=0
@@ -185,6 +198,18 @@ class thinCS:
             fig.add(line['ps'])
         return fig
 
+    def addBC(self,name:str,type,location):
+        pass
+
+    def addloadcase(self,name:str):
+        pass
+    
+    def loading(self,loadcase,loading,location):
+        pass
+
+    def runloadcase(self,loadcase):
+        pass
+
 
 
 cs=thinCS()
@@ -195,4 +220,4 @@ l2=cs.pntdirline('l2',.25,a,[0,1],2,1)
 cs.initprops()
 fig=cs.drawrough()
 fig.save('pysktest.png')
-print(cs.lines[l1])
+print(cs.lines)
