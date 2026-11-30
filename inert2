@@ -19,13 +19,15 @@ from pysketcher.backend.matplotlib import MatplotlibBackend
 x0,x1,x2=symbols('x^0 x^1 x^2')
 s=symbols('s')
 
+
 #
 class thinCS:
-    def __init__(self):
+    def __init__(self,length:float):
         self.points={}
         self.lines={}
         self.topology=[]
         self.props={}
+        self.props.update({'length':length})
         self.centbl=[] #collection of data for the centroid table
         self.inerttbl=[] #collection of data for the inertia table
         self.SVtbl=[] #collection of data for St. Venant constant
@@ -55,9 +57,9 @@ class thinCS:
         self.topology.extend([point1,point2])
         return name
     
-    def pntdirline(self,name:str,t,point:str,dir:list,l1,l2=0):
-        dir=[dir[0]/(dir[0]**2+dir[1]**2)**(1/2),dir[1]/(dir[0]**2+dir[1]**2)**(1/2)] #normalising
-        point1=[l1*dir[0]+self.loc(point)[0],l1*dir[1]+self.loc(point)[0]]
+    def pntdirline(self,name:str,t,point:str,dir:list,l1,l2:float=0):
+        dir=[dir[0]/(dir[0]**2+dir[1]**2)**(1/2),dir[1]/(dir[0]**2+dir[1]**2)**(1/2)] #normalising direction vector
+        point1=[l1*dir[0]+self.loc(point)[0],l1*dir[1]+self.loc(point)[1]]
         if l2==0:
             loc=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
             self.points.update({name+"-st":{'loc':point1}})
@@ -66,13 +68,13 @@ class thinCS:
             return name
         else:
             loc1=[(point1[0]+self.loc(point)[0])/2,(point1[1]+self.loc(point)[1])/2]
-            self.points.update({name+"-1-st":{'loc':loc1}})
+            self.points.update({name+"-1-st":{'loc':point1}})
             self.lines.update({name+'-1':{'loc':loc1,'t':t,'start':name+"-1-st",'end':point}})
             self.topology.extend([name+"-1-st",point])
 
-            point2=[l2*dir[0]+self.loc(point)[0],l2*dir[1]+self.loc(point)[0]]
+            point2=[-l2*dir[0]+self.loc(point)[0],-l2*dir[1]+self.loc(point)[1]]
             loc2=[(point2[0]+self.loc(point)[0])/2,(point2[1]+self.loc(point)[1])/2]
-            self.points.update({name+"-2-st":{'loc':loc2}})
+            self.points.update({name+"-2-st":{'loc':point2}})
             self.lines.update({name+'-2':{'loc':loc2,'t':t,'start':name+"-2-st",'end':point}})
             self.topology.extend([point,name+"-2-st"])
             return name+'-1',name+'-2'
@@ -127,6 +129,10 @@ class thinCS:
             I11=line['I'][0]
             I22=line['I'][1]
             I12=line['I'][2]
+            I11cc=Ax12+I11
+            I22cc=Ax22+I22
+            I12cc=Ax1x2+I12
+            line.update({'Icc':[I11cc,I22cc,I12cc]})
             temptbl=[0]*7
             temptbl[0]=l
             temptbl[1]=I11
@@ -138,11 +144,10 @@ class thinCS:
             self.inerttbl.append(temptbl)
             temptbl=[0]*7
             temptbl[0]=l
-            I11tot+=Ax12+I11
-            I22tot+=Ax22+I22
-            I12tot+=Ax1x2+I12
-            self.props.update({'I':[I11tot,I22tot,I12tot]})
-        self.props.update({'I':[I11,I22,I12]})
+            I11tot+=I11cc
+            I22tot+=I22cc
+            I12tot+=I12cc
+        self.props.update({'I':[I11tot,I22tot,I12tot]})
 
         lt=0
         for l in self.lines: #St. Venant torsion
@@ -166,7 +171,7 @@ class thinCS:
             rx2r=line['direc'][1]
             I=self.props['I']
             x1sc=-t*( (rx2c)**2*rx1r*ln-(ln**2/2)*(2*rx2c*rx2r*rx1c+rx2c**2*rx1r)+(ln**3/3)*(rx2r**2*rx1c+2*rx2c*rx2r*rx1r)-(ln**4/4)*rx2r**2*rx1r )/I[0]+rx1c
-            x2sc=t*( (rx1c)**2*rx2r*ln-(ln**2/2)*(2*rx1c*rx1r*rx2c+rx1c**2*rx2r)+(ln**3/3)*(rx1r**2*rx2c+2*rx1c*rx1r*rx2r)-(ln**4/4)*rx1r**2*rx2r )/I[1]+rx2c
+            x2sc= t*( (rx1c)**2*rx2r*ln-(ln**2/2)*(2*rx1c*rx1r*rx2c+rx1c**2*rx2r)+(ln**3/3)*(rx1r**2*rx2c+2*rx1c*rx1r*rx2r)-(ln**4/4)*rx1r**2*rx2r )/I[1]+rx2c
             self.props.update({'rcs':[x1sc,x2sc]})
 
     def drawrough(self):
@@ -190,6 +195,7 @@ class thinCS:
         pad=1.25
         fig=ps.Figure(x1min*pad,x1max*pad,x2min*pad,x2max*pad,MatplotlibBackend)
 
+        
         for l in self.lines:
             line=self.lines[l]
             pnt1=self.points[line['start']]
@@ -211,13 +217,27 @@ class thinCS:
         pass
 
 
+#
+def Ibeam(b,h,t,l):
+    cs=thinCS(l)
+    O=cs.intpoint('O',[0,0])
+    A=cs.intpoint('A',[0,h])
+    l1=cs.p2pline('l1',t,O,A)
+    l2=cs.pntdirline('l2',t,O,[1,0],b/2,b/2)
+    l3=cs.pntdirline('l3',t,A,[1,0],b/2,b/2)
+    cs.initprops()
+    return cs
 
-cs=thinCS()
-a=cs.intpoint('a',[1,0])
-b=cs.intpoint('b',[0,1])
-l1=cs.p2pline('l1',.25,a,b)
-l2=cs.pntdirline('l2',.25,a,[0,1],2,1)
-cs.initprops()
-fig=cs.drawrough()
-fig.save('pysktest.png')
-print(cs.lines)
+#cs=thinCS()
+#a=cs.intpoint('a',[1,0])
+#b=cs.intpoint('b',[0,1])
+#l1=cs.p2pline('l1',.25,a,b)
+#l2=cs.pntdirline('l2',.25,a,[0,1],2,1)
+#cs.initprops()
+cs=Ibeam(300,500,15,1000)
+#fig=cs.drawrough()
+#fig.save('pysktest.png')
+print(cs.lines['l2-1'])
+#print(cs.points[cs.lines['l2-1']['start']])
+#print(cs.points[cs.lines['l2-1']['end']])
+print(cs.props)
