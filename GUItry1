@@ -1,0 +1,62 @@
+import sys
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (QMainWindow, QApplication, QDialog,
+                               QFileDialog,
+                               QLineEdit, QPushButton, QLabel, QTextEdit, QTabWidget)
+
+class f06Search(QMainWindow):
+    def __init__(self):
+        Hpad=10
+        Vpad=10
+        FolderLabelLength=400
+        ElementsLength=300
+        ElementsHeight=400
+        LabelVLength=30
+        super().__init__()
+        self.setGeometry(700,300,Hpad*3+FolderLabelLength+ElementsLength,520)
+        self.setWindowTitle('f06 Search')
+
+        # Left Widgets
+        self.FolderLabel=QLabel('Folder to Search',self)
+        self.FolderLabel.setGeometry(Hpad,Vpad,100,LabelVLength)
+        self.Folder=QLineEdit(self)
+        self.Folder.setGeometry(Hpad,Vpad+LabelVLength,FolderLabelLength,30)
+
+        self.Button=QPushButton('Search',self)
+        self.Button.setGeometry(Hpad,Vpad+LabelVLength*2+ElementsHeight,100,30)
+        self.Button.clicked.connect(self.SearchFolder)
+
+        # Search Options
+
+        # Right Widgets
+        self.ElementsLabel=QLabel('Input Element Ids',self)
+        self.ElementsLabel.setGeometry(2*Hpad+FolderLabelLength,Vpad,100,LabelVLength)
+        self.Elements=QTextEdit(self)
+        self.Elements.setGeometry(2*Hpad+FolderLabelLength,Vpad+LabelVLength,ElementsLength,ElementsHeight)
+        self.ElementsUnderLabel=QLabel("(Do multiple searche by seperating with 'AND' or ';')",self)
+        self.ElementsUnderLabel.setGeometry(2*Hpad+FolderLabelLength,Vpad+LabelVLength+ElementsHeight,ElementsLength,LabelVLength)
+        self.InputButton=QPushButton('Input File',self)
+        self.InputButton.setGeometry(2*Hpad+FolderLabelLength+ElementsLength-100,Vpad+LabelVLength*2+ElementsHeight,100,30)
+        self.InputButton.clicked.connect(self.InputElements)
+
+    def InputElements(self):
+        file=QFileDialog(self)
+        file.setNameFilter(self.tr("Data (*.txt *.json *.csv)"))
+        file.exec()
+    def SearchFolder(self):
+        fldr=self.Folder.text()
+        self.searchwindow=SearchWindow()
+        self.searchwindow.show()
+        
+    
+class SearchWindow(QDialog):
+    def __init__(self,parent=None):
+        super().__init__()
+        self.setGeometry(700,300,400,520)
+        self.setWindowTitle('f06 Search')                                    
+
+if __name__=='__main__':
+    app=QApplication(sys.argv)
+    window=f06Search()
+    window.show()
+    sys.exit(app.exec())
