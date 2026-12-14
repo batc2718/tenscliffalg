@@ -1,0 +1,21 @@
+
+class CrossSection:
+    def __init__(self):
+        self.NumEle=0
+    def AddRec(self):
+        self.NumEle+=1
+    def A(self):
+        pass
+
+class Element:
+    def __init__(self,c1:float=0,c2:float=0,weight=1):
+        self.weight=weight
+
+class Rec(Element):
+    def __init__(self,name:str=None,l1=None,l2=None,StPnt=None,EndPnt=None,thickness=None,weight=1,dir=None,leftbot=None,lefttop=None,rightbot=None,righttop=None):
+        if isinstance(l1,(float,int)) and isinstance(l2,(float,int)):
+
+    def A(self):
+        return self.l1*self.l2
+            
+
