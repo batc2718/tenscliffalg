@@ -4,6 +4,10 @@ class CrossSection:
         self.NumEle=0
     def AddRec(self):
         self.NumEle+=1
+    def AddCorner(self):
+        pass
+    def AddHole(self):
+        pass
     def A(self):
         pass
 
@@ -14,8 +18,18 @@ class Element:
 class Rec(Element):
     def __init__(self,name:str=None,l1=None,l2=None,StPnt=None,EndPnt=None,thickness=None,weight=1,dir=None,leftbot=None,lefttop=None,rightbot=None,righttop=None):
         if isinstance(l1,(float,int)) and isinstance(l2,(float,int)):
-
+            pass
     def A(self):
         return self.l1*self.l2
+
+class Corner(Element):
+    pass
+
+class Fillet(Element):
+    pass
+
+class Circle(Element):
+    def __init__(self):
+        pass
             
 
